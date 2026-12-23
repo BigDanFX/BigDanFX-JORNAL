@@ -3,15 +3,42 @@
 
   const STORAGE_KEY = 'forexTrades';
   const CHECKLIST_KEY = 'apexChecklist';
+  const STRATEGIES_KEY = 'bigdanfxStrategies';
+  const THEME_KEY = 'bigdanfxTheme';
+  const ECONOMIC_WIDGET_URL = 'https://s3.tradingview.com/external-embedding/embed-widget-events.js';
+  const DEFAULT_CHECKLIST = [
+    ['Higher-timeframe trend', 'Direction and market structure are clear.'],
+    ['Key level marked', 'Price is at a planned area, not a random entry.'],
+    ['Confluence confirmed', 'The setup has more than one valid reason.'],
+    ['Risk calculated', 'Position size respects my maximum risk limit.'],
+    ['News checked', 'No unplanned high-impact event is imminent.'],
+    ['Emotionally neutral', 'No fear, greed, or revenge is driving this trade.'],
+    ['Exit plan written', 'Stop, target, and invalidation are defined.'],
+    ['Journal ready', 'I can document the setup and reasoning.'],
+    ['Loss accepted', 'I accept the full planned risk without hesitation.']
+  ];
+  const INSTRUMENT_GROUPS = {
+    'Forex majors': ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD'],
+    'Forex minors & exotics': ['EURGBP', 'EURJPY', 'EURCHF', 'EURAUD', 'EURCAD', 'EURNZD', 'GBPJPY', 'GBPCHF', 'GBPAUD', 'GBPCAD', 'GBPNZD', 'AUDJPY', 'AUDCAD', 'AUDCHF', 'AUDNZD', 'CADJPY', 'CADCHF', 'CHFJPY', 'NZDJPY', 'NZDCAD', 'NZDCHF', 'USDSGD', 'USDZAR', 'USDMXN', 'USDTRY', 'USDNOK', 'USDSEK'],
+    'Metals & crypto': ['XAUUSD', 'XAGUSD', 'XPTUSD', 'XPDUSD', 'BTCUSD', 'ETHUSD', 'SOLUSD', 'XRPUSD'],
+    'Volatility indices': ['Volatility 10 Index', 'Volatility 25 Index', 'Volatility 50 Index', 'Volatility 75 Index', 'Volatility 100 Index', 'Volatility 150 Index', 'Volatility 200 Index', 'Volatility 250 Index', 'Volatility 10 (1s) Index', 'Volatility 15 (1s) Index', 'Volatility 25 (1s) Index', 'Volatility 30 (1s) Index', 'Volatility 50 (1s) Index', 'Volatility 75 (1s) Index', 'Volatility 90 (1s) Index', 'Volatility 100 (1s) Index', 'Volatility 150 (1s) Index', 'Volatility 200 (1s) Index', 'Volatility 250 (1s) Index'],
+    'Boom & Crash indices': ['Boom 300 Index', 'Boom 500 Index', 'Boom 600 Index', 'Boom 900 Index', 'Boom 1000 Index', 'Crash 300 Index', 'Crash 500 Index', 'Crash 600 Index', 'Crash 900 Index', 'Crash 1000 Index'],
+    'Jump indices': ['Jump 10 Index', 'Jump 25 Index', 'Jump 50 Index', 'Jump 75 Index', 'Jump 100 Index'],
+    'Step & Range Break': ['Step 100 Index', 'Step 200 Index', 'Step 300 Index', 'Step 400 Index', 'Step 500 Index', 'Range Break 100 Index', 'Range Break 200 Index'],
+    'DEX & directional indices': ['DEX 600 UP Index', 'DEX 600 DOWN Index', 'DEX 900 UP Index', 'DEX 900 DOWN Index', 'DEX 1500 UP Index', 'DEX 1500 DOWN Index', 'Drift Switch 10 Index', 'Drift Switch 20 Index', 'Drift Switch 30 Index', 'Bull Market Index', 'Bear Market Index']
+  };
   const $ = (id) => document.getElementById(id);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   let trades = loadTrades();
+  let checklistRules = loadChecklistRules();
+  let strategies = loadStrategies();
   let charts = {};
   let calendarDate = new Date();
   let editingScreenshot = null;
   let confirmCallback = null;
   let toastTimer;
+  let economicRequest = 0;
 
   function normalizeTrade(raw) {
     return {
@@ -55,6 +82,94 @@
       showToast('Storage is full. Export a backup or remove large screenshots.', true);
       return false;
     }
+  }
+
+  function loadChecklistRules() {
+    const defaults = DEFAULT_CHECKLIST.map(([title, description], index) => ({ id: `default-${index}`, title, description, checked: false }));
+    try {
+      const stored = localStorage.getItem(CHECKLIST_KEY);
+      if (stored === null) return defaults;
+      const parsed = JSON.parse(stored);
+      if (!Array.isArray(parsed)) return defaults;
+      if (parsed.every(item => typeof item === 'boolean')) return defaults.map((rule, index) => ({ ...rule, checked: Boolean(parsed[index]) }));
+      return parsed.filter(item => item && String(item.title || '').trim()).map((item, index) => ({
+        id: String(item.id || `rule-${Date.now()}-${index}`),
+        title: String(item.title).trim().slice(0, 100),
+        description: String(item.description || '').slice(0, 240),
+        checked: Boolean(item.checked)
+      }));
+    } catch (_) { return defaults; }
+  }
+
+  function loadStrategies() {
+    let saved = [];
+    let firstMigration = localStorage.getItem(STRATEGIES_KEY) === null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STRATEGIES_KEY) || '[]');
+      if (Array.isArray(parsed)) saved = parsed;
+    } catch (_) {}
+    const normalized = saved.filter(item => item && String(item.title || '').trim()).map((item, index) => ({
+      id: String(item.id || `strategy-${Date.now()}-${index}`),
+      title: String(item.title).trim().slice(0, 100),
+      description: String(item.description || '').slice(0, 2000)
+    }));
+    const titles = new Set(normalized.map(item => item.title.toLowerCase()));
+    if (firstMigration) trades.map(trade => trade.strategy).filter(Boolean).forEach((title, index) => {
+      if (titles.has(title.toLowerCase())) return;
+      normalized.push({ id: `legacy-${Date.now()}-${index}`, title, description: 'Added from your existing trade history.' });
+      titles.add(title.toLowerCase());
+    });
+    return normalized;
+  }
+
+  function savePreferences() {
+    try {
+      localStorage.setItem(CHECKLIST_KEY, JSON.stringify(checklistRules));
+      localStorage.setItem(STRATEGIES_KEY, JSON.stringify(strategies));
+      return true;
+    } catch (_) {
+      showToast('Your preferences could not be saved because browser storage is full.', true);
+      return false;
+    }
+  }
+
+  function populateInstruments() {
+    const select = $('trade-pair');
+    select.innerHTML = '<option value="">Select instrument</option>';
+    Object.entries(INSTRUMENT_GROUPS).forEach(([group, instruments]) => {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = group;
+      instruments.forEach(instrument => {
+        const option = document.createElement('option');
+        option.value = instrument;
+        option.textContent = instrument;
+        optgroup.appendChild(option);
+      });
+      select.appendChild(optgroup);
+    });
+    const custom = document.createElement('option');
+    custom.value = '__custom';
+    custom.textContent = 'Custom broker instrument…';
+    select.appendChild(custom);
+  }
+
+  function syncCustomInstrument() {
+    const custom = $('trade-pair').value === '__custom';
+    $('custom-instrument-field').hidden = !custom;
+    $('trade-custom-pair').required = custom;
+    if (!custom) $('trade-custom-pair').value = '';
+  }
+
+  function populateStrategySelect(selected = '') {
+    const select = $('trade-strategy');
+    select.innerHTML = `<option value="">${strategies.length ? 'Select one of your strategies' : 'No strategy added yet'}</option>`;
+    strategies.forEach(strategy => {
+      const option = document.createElement('option');
+      option.value = strategy.title;
+      option.textContent = strategy.title;
+      select.appendChild(option);
+    });
+    select.value = selected;
   }
 
   function escapeHTML(value) {
@@ -219,7 +334,7 @@
     gradient.addColorStop(1, 'rgba(0,217,163,0)');
     charts.equity = new Chart(ctx, {
       type: 'line',
-      data: { labels: values.map(v => formatDate(v.date)), datasets: [{ data: values.map(v => v.value), borderColor: '#00d9a3', backgroundColor: gradient, fill: true, tension: 0.32, pointRadius: values.length > 30 ? 0 : 3, pointHoverRadius: 5, pointBackgroundColor: '#141414', pointBorderColor: '#00d9a3', borderWidth: 2 }] },
+      data: { labels: values.map(v => formatDate(v.date)), datasets: [{ data: values.map(v => v.value), borderColor: '#00d9a3', backgroundColor: gradient, fill: true, tension: 0.32, pointRadius: values.length > 30 ? 0 : 3, pointHoverRadius: 5, pointBackgroundColor: css('--surface'), pointBorderColor: css('--accent'), borderWidth: 2 }] },
       options: chartBase()
     });
   }
@@ -401,6 +516,65 @@
     $('month-summary').textContent = `${monthCount} trades · ${money(monthNet, true)} this month`;
   }
 
+  function loadEconomicCalendar() {
+    const container = $('economic-widget');
+    const request = ++economicRequest;
+    const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    const currency = $('economic-currency').value;
+    $('economic-status').textContent = 'Loading scheduled releases and actuals…';
+    container.innerHTML = '<div class="economic-loading"><i data-lucide="loader-circle"></i><span>Connecting to the live economic feed…</span></div>';
+    refreshIcons();
+    const widget = document.createElement('div');
+    widget.className = 'tradingview-widget-container';
+    const target = document.createElement('div');
+    target.className = 'tradingview-widget-container__widget';
+    const script = document.createElement('script');
+    script.type = 'text/javascript';
+    script.async = true;
+    script.src = ECONOMIC_WIDGET_URL;
+    const config = {
+      colorTheme: theme,
+      isTransparent: true,
+      width: '100%',
+      height: 550,
+      locale: 'en',
+      importanceFilter: $('economic-impact').value
+    };
+    if (currency) config.currencyFilter = currency;
+    script.textContent = JSON.stringify(config);
+    script.onload = () => {
+      if (request !== economicRequest) return;
+      $('economic-status').textContent = `Live TradingView feed · ${currency || 'All currencies'} · Device timezone`;
+    };
+    script.onerror = () => {
+      if (request !== economicRequest) return;
+      $('economic-status').textContent = 'The live feed could not be loaded';
+      container.innerHTML = '<div class="economic-loading"><span>Check your connection or use “Open full calendar” above.</span></div>';
+    };
+    widget.append(target, script);
+    container.replaceChildren(widget);
+  }
+
+  function updateThemeToggle() {
+    const light = document.documentElement.dataset.theme === 'light';
+    const button = $('theme-toggle');
+    button.setAttribute('aria-pressed', String(light));
+    button.setAttribute('aria-label', `Switch to ${light ? 'dark' : 'light'} mode`);
+    button.title = `Switch to ${light ? 'dark' : 'light'} mode`;
+    button.innerHTML = `<i data-lucide="${light ? 'moon' : 'sun'}"></i>`;
+    document.querySelector('meta[name="theme-color"]').content = light ? '#f5f4f1' : '#141414';
+    refreshIcons();
+  }
+
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem(THEME_KEY, theme); } catch (_) {}
+    updateThemeToggle();
+    if (!$('overview').hidden) renderEquityChart();
+    if (!$('analytics').hidden) renderAnalytics();
+    loadEconomicCalendar();
+  }
+
   function viewDayTrades(date) {
     const dayTrades = sortedTrades().filter(t => t.date === date);
     if (!dayTrades.length) return;
@@ -413,6 +587,10 @@
   function openTradeDialog(id = null) {
     const form = $('trade-form');
     form.reset();
+    populateStrategySelect();
+    $('custom-instrument-field').hidden = true;
+    $('trade-custom-pair').required = false;
+    $('trade-custom-pair').value = '';
     $('trade-form-error').hidden = true;
     $('trade-id').value = '';
     $('trade-date').value = new Date().toISOString().slice(0, 10);
@@ -430,6 +608,14 @@
         const field = $(`trade-${key}`);
         if (field && key !== 'screenshot') field.value = trade[key] ?? '';
       });
+      const knownInstruments = Object.values(INSTRUMENT_GROUPS).flat();
+      if (!knownInstruments.includes(trade.pair)) {
+        $('trade-pair').value = '__custom';
+        $('trade-custom-pair').value = trade.pair;
+        $('custom-instrument-field').hidden = false;
+        $('trade-custom-pair').required = true;
+      }
+      populateStrategySelect(trade.strategy);
       $('trade-id').value = trade.id;
       $('confidence-value').textContent = `${trade.confidence} / 10`;
       editingScreenshot = trade.screenshot;
@@ -496,7 +682,7 @@
       const trade = normalizeTrade({
         id,
         date: $('trade-date').value,
-        pair: $('trade-pair').value,
+        pair: $('trade-pair').value === '__custom' ? $('trade-custom-pair').value.trim() : $('trade-pair').value,
         session: $('trade-session').value,
         direction: $('trade-direction').value,
         lots: $('trade-lots').value,
@@ -564,6 +750,7 @@
     if (!$(name) || !$(name).classList.contains('page')) return;
     $$('.page').forEach(page => { page.hidden = page.id !== name; page.classList.toggle('active', page.id === name); });
     $$('[data-tab]').forEach(button => button.classList.toggle('active', button.dataset.tab === name));
+    if (name === 'overview') updateDashboard();
     if (name === 'journal') renderJournal();
     if (name === 'analytics') renderAnalytics();
     if (name === 'calendar') renderCalendar();
@@ -608,27 +795,72 @@
     $('rr-breakeven').textContent = `${(100 / (1 + ratio)).toFixed(1)}%`;
   }
 
-  function updateChecklist() {
-    const boxes = $$('#checklist input[type="checkbox"]');
-    const checked = boxes.filter(box => box.checked).length;
-    const percent = Math.round(checked / boxes.length * 100);
+  function updateChecklistProgress() {
+    const checked = checklistRules.filter(rule => rule.checked).length;
+    const percent = checklistRules.length ? Math.round(checked / checklistRules.length * 100) : 0;
     $('checklist-progress').textContent = `${percent}%`;
     $('checklist-bar').style.width = `${percent}%`;
-    localStorage.setItem(CHECKLIST_KEY, JSON.stringify(boxes.map(box => box.checked)));
+    $('checklist-count').textContent = checklistRules.length ? `${checked} of ${checklistRules.length} rules checked · Saved on this device` : 'Add your first rule below';
   }
 
-  function loadChecklist() {
-    let state = [];
-    try { state = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '[]'); } catch (_) {}
-    $$('#checklist input[type="checkbox"]').forEach((box, index) => {
-      box.checked = Boolean(state[index]);
-      box.addEventListener('change', updateChecklist);
+  function renderChecklist() {
+    $('checklist').innerHTML = checklistRules.length ? checklistRules.map(rule => `<div class="checklist-item"><label><input type="checkbox" data-checklist-id="${escapeHTML(rule.id)}" ${rule.checked ? 'checked' : ''}><span><strong>${escapeHTML(rule.title)}</strong>${rule.description ? `<small>${escapeHTML(rule.description)}</small>` : ''}</span></label><button class="remove-rule" data-action="remove-checklist" data-id="${escapeHTML(rule.id)}" aria-label="Remove ${escapeHTML(rule.title)}" title="Remove rule"><i data-lucide="trash-2"></i></button></div>`).join('') : '<p class="list-empty">No checklist rules yet. Add only the checks that matter to your trading plan.</p>';
+    updateChecklistProgress();
+    refreshIcons();
+  }
+
+  function addChecklistRule(event) {
+    event.preventDefault();
+    const title = $('checklist-title').value.trim();
+    const description = $('checklist-description').value.trim();
+    if (!title) return;
+    if (checklistRules.some(rule => rule.title.toLowerCase() === title.toLowerCase())) return showToast('That checklist rule already exists.', true);
+    checklistRules.push({ id: `rule-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, description, checked: false });
+    savePreferences();
+    event.target.reset();
+    renderChecklist();
+    $('checklist-title').focus();
+    showToast('Checklist rule added.');
+  }
+
+  function removeChecklistRule(id) {
+    checklistRules = checklistRules.filter(rule => rule.id !== id);
+    savePreferences();
+    renderChecklist();
+    showToast('Checklist rule removed.');
+  }
+
+  function renderStrategies() {
+    $('strategy-count').textContent = `${strategies.length} ${strategies.length === 1 ? 'strategy' : 'strategies'}`;
+    $('strategy-list').innerHTML = strategies.length ? strategies.map(strategy => `<article class="strategy-card"><h3>${escapeHTML(strategy.title)}</h3><p>${escapeHTML(strategy.description || 'No implementation notes added yet.')}</p><button class="remove-rule" data-action="remove-strategy" data-id="${escapeHTML(strategy.id)}" aria-label="Remove ${escapeHTML(strategy.title)}" title="Remove strategy"><i data-lucide="trash-2"></i></button></article>`).join('') : '<p class="list-empty">Your playbook is empty. Add a titled strategy above; it will then appear in the trade form.</p>';
+    const selected = $('trade-strategy').value;
+    populateStrategySelect(selected);
+    refreshIcons();
+  }
+
+  function addStrategy(event) {
+    event.preventDefault();
+    const title = $('strategy-title').value.trim();
+    const description = $('strategy-description').value.trim();
+    if (!title) return;
+    if (strategies.some(strategy => strategy.title.toLowerCase() === title.toLowerCase())) return showToast('A strategy with that title already exists.', true);
+    strategies.push({ id: `strategy-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, description });
+    savePreferences();
+    event.target.reset();
+    renderStrategies();
+    $('strategy-title').focus();
+    showToast('Strategy added to your playbook.');
+  }
+
+  function removeStrategy(id) {
+    const strategy = strategies.find(item => item.id === id);
+    if (!strategy) return;
+    askConfirm('Remove this strategy?', `${strategy.title} will be removed from your playbook. Existing trades tagged with it will not be changed.`, 'Remove strategy', () => {
+      strategies = strategies.filter(item => item.id !== id);
+      savePreferences();
+      renderStrategies();
+      showToast('Strategy removed. Historical trades were kept.');
     });
-    const boxes = $$('#checklist input[type="checkbox"]');
-    const checked = boxes.filter(box => box.checked).length;
-    const percent = Math.round(checked / boxes.length * 100);
-    $('checklist-progress').textContent = `${percent}%`;
-    $('checklist-bar').style.width = `${percent}%`;
   }
 
   function downloadFile(content, type, filename) {
@@ -713,11 +945,21 @@
         if (action.dataset.action === 'view-trade') viewTrade(id);
         if (action.dataset.action === 'edit-trade') { if ($('details-dialog').open) $('details-dialog').close(); openTradeDialog(id); }
         if (action.dataset.action === 'delete-trade') deleteTrade(id);
+        if (action.dataset.action === 'remove-checklist') removeChecklistRule(id);
+        if (action.dataset.action === 'remove-strategy') removeStrategy(id);
       }
       const close = event.target.closest('[data-close]');
       if (close) $(close.dataset.close).close();
       const day = event.target.closest('.calendar-day[data-date]');
       if (day && !day.disabled) viewDayTrades(day.dataset.date);
+    });
+    document.addEventListener('change', event => {
+      const box = event.target.closest('[data-checklist-id]');
+      if (!box) return;
+      const rule = checklistRules.find(item => item.id === box.dataset.checklistId);
+      if (rule) rule.checked = box.checked;
+      savePreferences();
+      updateChecklistProgress();
     });
     $$('dialog').forEach(dialog => dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); }));
     $('trade-form').addEventListener('submit', handleTradeSubmit);
@@ -738,7 +980,18 @@
     ['calc-balance', 'calc-risk', 'calc-sl', 'calc-pair'].forEach(id => $(id).addEventListener('input', calculatePositionSize));
     $('calc-pair').addEventListener('change', calculatePositionSize);
     ['rr-entry', 'rr-sl', 'rr-tp'].forEach(id => $(id).addEventListener('input', calculateRR));
-    $('reset-checklist').addEventListener('click', () => { $$('#checklist input').forEach(box => box.checked = false); updateChecklist(); });
+    $('reset-checklist').addEventListener('click', () => {
+      checklistRules.forEach(rule => rule.checked = false);
+      savePreferences();
+      renderChecklist();
+    });
+    $('checklist-form').addEventListener('submit', addChecklistRule);
+    $('strategy-form').addEventListener('submit', addStrategy);
+    $('trade-pair').addEventListener('change', syncCustomInstrument);
+    $('theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
+    $('refresh-economic').addEventListener('click', loadEconomicCalendar);
+    $('economic-currency').addEventListener('change', loadEconomicCalendar);
+    $('economic-impact').addEventListener('change', loadEconomicCalendar);
     $('export-json').addEventListener('click', exportJSON);
     $('export-csv').addEventListener('click', exportCSV);
     $('import-json').addEventListener('change', importJSON);
@@ -761,7 +1014,7 @@
     });
     window.addEventListener('hashchange', () => {
       const tab = location.hash.slice(1);
-      if (['overview', 'journal', 'analytics', 'calendar', 'tools'].includes(tab)) switchTab(tab);
+      if (['overview', 'journal', 'analytics', 'calendar', 'tools', 'class'].includes(tab)) switchTab(tab);
     });
     document.addEventListener('keydown', event => {
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
@@ -773,14 +1026,19 @@
 
   function init() {
     $('today-label').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
+    populateInstruments();
+    savePreferences();
     bindEvents();
-    loadChecklist();
+    renderChecklist();
+    renderStrategies();
+    updateThemeToggle();
     updateDashboard();
     renderCalendar();
+    loadEconomicCalendar();
     calculatePositionSize();
     calculateRR();
     const initial = location.hash.slice(1);
-    if (['overview', 'journal', 'analytics', 'calendar', 'tools'].includes(initial)) switchTab(initial);
+    if (['overview', 'journal', 'analytics', 'calendar', 'tools', 'class'].includes(initial)) switchTab(initial);
     refreshIcons();
   }
 
