@@ -10,6 +10,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('bigdanfxTheme');
+      document.documentElement.dataset.theme = savedTheme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    } catch (_) { document.documentElement.dataset.theme = 'dark'; }
+  </script>
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
@@ -28,6 +34,7 @@
       <button class="nav-item" data-tab="analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></button>
       <button class="nav-item" data-tab="calendar"><i data-lucide="calendar-days"></i><span>Calendar</span></button>
       <button class="nav-item" data-tab="tools"><i data-lucide="calculator"></i><span>Tools</span></button>
+      <button class="nav-item" data-tab="class"><i data-lucide="graduation-cap"></i><span>SMC Class</span></button>
     </nav>
     <div class="sidebar-footer">
       <div class="local-status"><span class="status-dot"></span><div><strong>Local workspace</strong><span>Saved on this device</span></div></div>
@@ -46,6 +53,7 @@
         <kbd>/</kbd>
       </label>
       <div class="topbar-actions">
+        <button class="icon-button" id="theme-toggle" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="false"><i data-lucide="sun"></i></button>
         <button class="icon-button data-button" data-action="open-data" aria-label="Backup and data" title="Backup and data"><i data-lucide="database"></i></button>
         <button class="primary-button" data-action="new-trade"><i data-lucide="plus"></i><span>Log trade</span></button>
       </div>
@@ -132,7 +140,16 @@
           <div class="calendar-grid" id="calendar-grid"></div>
           <div class="calendar-legend"><span><i class="legend-dot positive"></i>Profit</span><span><i class="legend-dot negative"></i>Loss</span><span><i class="legend-dot neutral"></i>No trades</span><strong id="month-summary"></strong></div>
         </article>
-        <article class="panel events-panel"><div class="panel-header"><div><h2>News planning guide</h2><p>Recurring events to check before trading — not a live feed</p></div><i data-lucide="info"></i></div><div class="event-list"><div><strong>Non-Farm Payrolls</strong><span>USD · First Friday monthly</span><em>High impact</em></div><div><strong>FOMC rate decision</strong><span>USD · Eight times yearly</span><em>High impact</em></div><div><strong>Consumer Price Index</strong><span>USD · Monthly</span><em>High impact</em></div><div><strong>ECB rate decision</strong><span>EUR · Eight times yearly</span><em>Watch</em></div><div><strong>Bank of England decision</strong><span>GBP · Scheduled meetings</span><em>Watch</em></div></div></article>
+        <article class="panel events-panel">
+          <div class="panel-header economic-header"><div><h2>Live economic calendar</h2><p id="economic-status">Loading scheduled releases and actuals…</p></div><button class="icon-button" id="refresh-economic" aria-label="Refresh economic calendar" title="Refresh economic calendar"><i data-lucide="refresh-cw"></i></button></div>
+          <div class="economic-toolbar">
+            <label>Currency<select id="economic-currency"><option value="">All currencies</option><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option><option>AUD</option><option>CAD</option><option>NZD</option><option>CHF</option></select></label>
+            <label>Impact<select id="economic-impact"><option value="-1,0,1">All impact levels</option><option value="1">High impact</option><option value="0,1">Medium &amp; high</option></select></label>
+            <a href="https://www.tradingview.com/economic-calendar/" target="_blank" rel="noopener noreferrer">Open full calendar<i data-lucide="external-link"></i></a>
+          </div>
+          <div class="economic-widget" id="economic-widget"><div class="economic-loading"><i data-lucide="loader-circle"></i><span>Connecting to the live economic feed…</span></div></div>
+          <p class="tool-note economic-note">Live market data by TradingView. Event times use your device timezone. Verify critical releases with the relevant central bank or official source.</p>
+        </article>
       </section>
 
       <section class="page" id="tools" aria-labelledby="tools-title" hidden>
@@ -140,17 +157,45 @@
         <div class="tools-grid">
           <article class="panel tool-panel"><div class="panel-header"><div><h2>Position size</h2><p>Estimate lot size from your risk limit</p></div><i data-lucide="calculator"></i></div><div class="tool-form"><label>Account balance (USD)<input type="number" id="calc-balance" min="0" placeholder="10,000" inputmode="decimal"></label><label>Risk per trade (%)<input type="number" id="calc-risk" min="0" max="100" step="0.1" value="1" inputmode="decimal"></label><label>Stop loss (pips)<input type="number" id="calc-sl" min="0" placeholder="20" inputmode="decimal"></label><label>Currency pair<select id="calc-pair"><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>AUDUSD</option><option>USDCAD</option><option>XAUUSD</option></select></label></div><div class="calculation-result"><div><span>Risk amount</span><strong id="calc-risk-amount">$0.00</strong></div><div class="result-primary"><span>Estimated position</span><strong id="calc-position-size">0.00 lots</strong></div><div><span>Approximate units</span><strong id="calc-units">0</strong></div></div><p class="tool-note">Estimates use typical USD pip values. Confirm contract specifications with your broker.</p></article>
           <article class="panel tool-panel"><div class="panel-header"><div><h2>Risk / reward</h2><p>Know the ratio before you commit</p></div><i data-lucide="scale"></i></div><div class="tool-form"><label>Entry price<input type="number" id="rr-entry" step="any" placeholder="1.1000" inputmode="decimal"></label><label>Stop loss<input type="number" id="rr-sl" step="any" placeholder="1.0950" inputmode="decimal"></label><label>Take profit<input type="number" id="rr-tp" step="any" placeholder="1.1100" inputmode="decimal"></label></div><div class="calculation-result"><div><span>Risk distance</span><strong id="rr-risk">—</strong></div><div><span>Reward distance</span><strong id="rr-reward">—</strong></div><div class="result-primary"><span>Reward / risk</span><strong id="rr-ratio">—</strong></div><div><span>Breakeven win rate</span><strong id="rr-breakeven">—</strong></div></div><p class="tool-note">Breakeven win rate excludes spread, commission, and slippage.</p></article>
-          <article class="panel checklist-panel"><div class="panel-header"><div><h2>Pre-trade checklist</h2><p>Nine checks between idea and execution</p></div><button class="text-button" id="reset-checklist">Reset</button></div><div class="checklist" id="checklist">
-            <label><input type="checkbox"><span><strong>Higher-timeframe trend</strong><small>Direction and market structure are clear.</small></span></label>
-            <label><input type="checkbox"><span><strong>Key level marked</strong><small>Price is at a planned area, not a random entry.</small></span></label>
-            <label><input type="checkbox"><span><strong>Confluence confirmed</strong><small>The setup has more than one valid reason.</small></span></label>
-            <label><input type="checkbox"><span><strong>Risk calculated</strong><small>Position size respects my 1–2% maximum.</small></span></label>
-            <label><input type="checkbox"><span><strong>News checked</strong><small>No unplanned high-impact event is imminent.</small></span></label>
-            <label><input type="checkbox"><span><strong>Emotionally neutral</strong><small>No fear, greed, or revenge is driving this trade.</small></span></label>
-            <label><input type="checkbox"><span><strong>Exit plan written</strong><small>Stop, target, and invalidation are defined.</small></span></label>
-            <label><input type="checkbox"><span><strong>Journal ready</strong><small>I can document the setup and reasoning.</small></span></label>
-            <label><input type="checkbox"><span><strong>Loss accepted</strong><small>I accept the full planned risk without hesitation.</small></span></label>
-          </div><div class="checklist-progress"><div><span>Readiness</span><strong id="checklist-progress">0%</strong></div><div class="progress-track"><span id="checklist-bar"></span></div></div></article>
+          <article class="panel checklist-panel">
+            <div class="panel-header"><div><h2>My pre-trade checklist</h2><p id="checklist-count">Your rules, saved on this device</p></div><button class="text-button" id="reset-checklist">Clear checks</button></div>
+            <form class="rule-form" id="checklist-form"><label>Rule title<input id="checklist-title" maxlength="100" placeholder="e.g. Wait for liquidity sweep" required></label><label>Rule description<input id="checklist-description" maxlength="240" placeholder="What must be true before entry?"></label><button class="secondary-button" type="submit"><i data-lucide="plus"></i>Add rule</button></form>
+            <div class="checklist" id="checklist"></div>
+            <div class="checklist-progress"><div><span>Readiness</span><strong id="checklist-progress">0%</strong></div><div class="progress-track"><span id="checklist-bar"></span></div></div>
+          </article>
+          <article class="panel strategies-panel">
+            <div class="panel-header"><div><h2>My strategies</h2><p>Document your playbook and use it when logging trades</p></div><span class="panel-count" id="strategy-count">0 strategies</span></div>
+            <form class="strategy-form" id="strategy-form"><label>Strategy title<input id="strategy-title" maxlength="100" placeholder="e.g. London liquidity reversal" required></label><label>Rules &amp; implementation<textarea id="strategy-description" rows="3" maxlength="2000" placeholder="Market conditions, entry confirmation, invalidation, risk, and exit rules…"></textarea></label><button class="primary-button" type="submit"><i data-lucide="plus"></i>Add strategy</button></form>
+            <div class="strategy-list" id="strategy-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="page" id="class" aria-labelledby="class-title" hidden>
+        <div class="page-heading compact"><div><p class="date-line">BIGDANFX MENTORSHIP</p><h1 id="class-title">Build a strategy you understand.</h1><p>Learn Smart Money Concepts, implementation, and disciplined execution with direct mentor support.</p></div></div>
+        <div class="class-layout">
+          <article class="panel class-course">
+            <div class="class-course-top"><div><span class="class-label">PRIVATE SMC CLASS</span><h2>Strategy, implementation, and follow-up</h2></div><strong class="class-course-price">$39.99</strong></div>
+            <p class="class-intro">For traders who do not yet have a working strategy and want a clear process to study, practise, and review.</p>
+            <div class="class-features"><div><i data-lucide="calendar-range"></i><span><strong>One full month</strong><small>Structured private-class access and guided implementation.</small></span></div><div><i data-lucide="chart-no-axes-combined"></i><span><strong>SMC strategy &amp; execution</strong><small>Learn the concepts and how to apply them to your own trading plan.</small></span></div><div><i data-lucide="user-check"></i><span><strong>Mentor progress check</strong><small>After the class, your mentor follows up on your progress and consistency.</small></span></div></div>
+            <p class="class-enrolment">To enrol or ask a question, contact BigDanFX directly using any option below. No online payment is collected in this journal.</p>
+          </article>
+          <div class="class-sidebar">
+            <article class="panel contact-panel">
+              <div class="panel-header"><div><h2>Chat with your mentor</h2><p>Choose your preferred way to connect</p></div></div>
+              <div class="contact-links">
+                <a class="contact-row telegram-contact" href="https://t.me/bigdanignite" target="_blank" rel="noopener noreferrer" aria-label="Chat with BigDanFX on Telegram"><svg class="telegram-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.04 15.47l-.38 5.36c.54 0 .78-.23 1.06-.51l2.55-2.44 5.28 3.87c.97.53 1.65.25 1.91-.9l3.46-16.2c.31-1.43-.52-1.99-1.46-1.64L1.18 9.55c-1.4.54-1.38 1.32-.24 1.67l5.16 1.61L18.1 5.72c.56-.37 1.07-.17.65.2L9.04 15.47z"/></svg><span><strong>Telegram direct message</strong><small>@bigdanignite</small></span><i data-lucide="arrow-up-right"></i></a>
+                <a class="contact-row" href="https://wa.me/2349011822114" target="_blank" rel="noopener noreferrer" aria-label="Chat with BigDanFX on WhatsApp"><i data-lucide="message-circle"></i><span><strong>WhatsApp</strong><small>+234 901 182 2114</small></span><i data-lucide="arrow-up-right"></i></a>
+                <a class="contact-row" href="tel:+2349038209671" aria-label="Call BigDanFX"><i data-lucide="phone"></i><span><strong>Direct call</strong><small>+234 903 820 9671</small></span><i data-lucide="arrow-up-right"></i></a>
+              </div>
+            </article>
+            <article class="signal-panel">
+              <div class="signal-heading"><svg class="telegram-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.04 15.47l-.38 5.36c.54 0 .78-.23 1.06-.51l2.55-2.44 5.28 3.87c.97.53 1.65.25 1.91-.9l3.46-16.2c.31-1.43-.52-1.99-1.46-1.64L1.18 9.55c-1.4.54-1.38 1.32-.24 1.67l5.16 1.61L18.1 5.72c.56-.37 1.07-.17.65.2L9.04 15.47z"/></svg><span>FREE TELEGRAM CHANNEL</span></div>
+              <h2>Join the signal community</h2><p>Get free market signals, trade ideas, and channel updates from BigDanFX.</p>
+              <a class="primary-button" href="https://t.me/dsignaltown1" target="_blank" rel="noopener noreferrer"><svg class="telegram-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.04 15.47l-.38 5.36c.54 0 .78-.23 1.06-.51l2.55-2.44 5.28 3.87c.97.53 1.65.25 1.91-.9l3.46-16.2c.31-1.43-.52-1.99-1.46-1.64L1.18 9.55c-1.4.54-1.38 1.32-.24 1.67l5.16 1.61L18.1 5.72c.56-.37 1.07-.17.65.2L9.04 15.47z"/></svg>Join free on Telegram<i data-lucide="arrow-up-right"></i></a>
+              <small>Signals are trading ideas, not guaranteed returns. Always apply your own risk management.</small>
+            </article>
+          </div>
         </div>
       </section>
     </div>
@@ -162,6 +207,7 @@
     <button data-tab="analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></button>
     <button data-tab="calendar"><i data-lucide="calendar-days"></i><span>Calendar</span></button>
     <button data-tab="tools"><i data-lucide="calculator"></i><span>Tools</span></button>
+    <button data-tab="class"><i data-lucide="graduation-cap"></i><span>SMC Class</span></button>
   </nav>
 
   <dialog id="trade-dialog" class="app-dialog trade-dialog">
@@ -169,9 +215,9 @@
       <div class="dialog-header"><div><span class="dialog-kicker" id="trade-dialog-kicker">NEW ENTRY</span><h2 id="trade-dialog-title">Log a trade</h2></div><button type="button" class="icon-button" data-close="trade-dialog" aria-label="Close trade form"><i data-lucide="x"></i></button></div>
       <div class="dialog-body">
         <input type="hidden" id="trade-id">
-        <fieldset><legend>Trade context</legend><div class="form-grid three"><label>Date *<input type="date" id="trade-date" required></label><label>Currency pair *<select id="trade-pair" required><option value="">Select pair</option><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>AUDUSD</option><option>USDCAD</option><option>NZDUSD</option><option>EURGBP</option><option>EURJPY</option><option>GBPJPY</option><option>XAUUSD</option><option>BTCUSD</option><option>Other</option></select></label><label>Session *<select id="trade-session" required><option value="">Select session</option><option>Asian</option><option>London</option><option>New York</option><option>Sydney</option></select></label></div></fieldset>
+        <fieldset><legend>Trade context</legend><div class="form-grid three"><label>Date *<input type="date" id="trade-date" required></label><label>Market / instrument *<select id="trade-pair" required><option value="">Select instrument</option></select></label><label>Session *<select id="trade-session" required><option value="">Select session</option><option>Asian</option><option>London</option><option>New York</option><option>Sydney</option></select></label></div><label id="custom-instrument-field" hidden>Custom instrument name *<input id="trade-custom-pair" maxlength="80" placeholder="Enter the exact broker symbol"><small>Use your broker’s exact spelling so your records stay consistent.</small></label></fieldset>
         <fieldset><legend>Execution &amp; result</legend><div class="form-grid four"><label>Direction *<select id="trade-direction" required><option value="">Select</option><option>Long</option><option>Short</option></select></label><label>Lot size *<input type="number" id="trade-lots" min="0.0001" step="any" placeholder="0.10" required></label><label>Entry price *<input type="number" id="trade-entry" step="any" placeholder="1.1000" required></label><label>Exit price *<input type="number" id="trade-exit" step="any" placeholder="1.1050" required></label></div><div class="form-grid three"><label>Stop loss<input type="number" id="trade-sl" step="any" placeholder="1.0950"></label><label>Take profit<input type="number" id="trade-tp" step="any" placeholder="1.1100"></label><label>Net P&amp;L (USD) *<input type="number" id="trade-pnl" step="any" placeholder="100.00" required><small>Include fees and commissions.</small></label></div></fieldset>
-        <fieldset><legend>Setup &amp; mindset</legend><div class="form-grid two"><label>Strategy<select id="trade-strategy"><option value="">Select strategy</option><option>Breakout</option><option>Pullback</option><option>Trend Following</option><option>Range Trading</option><option>Support/Resistance</option><option>Supply/Demand</option><option>Smart Money Concepts</option><option>Price Action</option><option>News Trading</option><option>Scalping</option><option>Swing Trading</option><option>Other</option></select></label><label>Timeframe<select id="trade-timeframe"><option value="">Select timeframe</option><option>M1</option><option>M5</option><option>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option><option>W1</option></select></label></div><div class="form-grid two"><label>Mood before trade<select id="trade-mood"><option value="">Select mood</option><option>Confident</option><option>Neutral</option><option>Anxious</option><option>Fearful</option><option>Greedy</option><option>Revenge</option></select></label><label>Confidence <output id="confidence-value">5 / 10</output><input type="range" id="trade-confidence" min="1" max="10" value="5"></label></div></fieldset>
+        <fieldset><legend>Setup &amp; mindset</legend><div class="form-grid two"><label>My strategy<select id="trade-strategy"><option value="">Select one of your strategies</option></select><small>Add strategies in Tools → My strategies.</small></label><label>Timeframe<select id="trade-timeframe"><option value="">Select timeframe</option><option>M1</option><option>M5</option><option>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option><option>W1</option></select></label></div><div class="form-grid two"><label>Mood before trade<select id="trade-mood"><option value="">Select mood</option><option>Confident</option><option>Neutral</option><option>Anxious</option><option>Fearful</option><option>Greedy</option><option>Revenge</option></select></label><label>Confidence <output id="confidence-value">5 / 10</output><input type="range" id="trade-confidence" min="1" max="10" value="5"></label></div></fieldset>
         <fieldset><legend>Review notes</legend><label>Trade setup &amp; reasoning<textarea id="trade-setup" rows="3" maxlength="2000" placeholder="What did you see? Why was this a valid entry?"></textarea></label><label>Lessons &amp; improvements<textarea id="trade-lessons" rows="3" maxlength="2000" placeholder="What will you repeat or change next time?"></textarea></label><label class="file-field">Chart screenshot<input type="file" id="trade-screenshot" accept="image/png,image/jpeg,image/webp"><small>Optional · Large images are resized for browser storage.</small></label><div id="screenshot-preview" class="screenshot-preview" hidden></div></fieldset>
         <div class="form-error" id="trade-form-error" role="alert" hidden></div>
       </div>
