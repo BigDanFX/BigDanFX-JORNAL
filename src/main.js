@@ -55,6 +55,8 @@
       pnl: Number(raw.pnl) || 0,
       strategy: String(raw.strategy || ''),
       timeframe: String(raw.timeframe || ''),
+      entryModel: ['Confirmation', 'Aggressive'].includes(raw.entryModel) ? raw.entryModel : '',
+      mistake: String(raw.mistake || ''),
       mood: String(raw.mood || ''),
       confidence: Number(raw.confidence) || 5,
       setup: String(raw.setup || ''),
@@ -390,7 +392,7 @@
       if (result === 'breakeven' && t.pnl !== 0) return false;
       if (from && t.date < from) return false;
       if (to && t.date > to) return false;
-      if (query && ![t.pair, t.strategy, t.session, t.mood, t.setup, t.lessons, t.direction].join(' ').toLowerCase().includes(query)) return false;
+      if (query && ![t.pair, t.strategy, t.entryModel, t.mistake, t.session, t.mood, t.setup, t.lessons, t.direction].join(' ').toLowerCase().includes(query)) return false;
       return true;
     });
   }
@@ -451,9 +453,13 @@
     const pairs = groupedPerformance('pair');
     const sessions = groupedPerformance('session');
     const strategies = groupedPerformance('strategy', true);
+    const entryModels = groupedPerformance('entryModel');
+    const mistakes = groupedPerformance('mistake');
     renderBarChart('pair', 'pair-chart', 'pair-empty', pairs);
     renderBarChart('session', 'session-chart', 'session-empty', sessions);
     renderBarChart('strategy', 'strategy-chart', 'strategy-empty', strategies, true);
+    renderBarChart('entryModel', 'entry-model-chart', 'entry-model-empty', entryModels);
+    renderBarChart('mistake', 'mistake-chart', 'mistake-empty', mistakes, true);
     updatePsychology(pairs, sessions);
     updateReviewInsight(pairs, sessions, strategies);
   }
@@ -616,6 +622,8 @@
         $('trade-custom-pair').required = true;
       }
       populateStrategySelect(trade.strategy);
+      $('trade-entry-model').value = trade.entryModel;
+      $('trade-mistake').value = trade.mistake;
       $('trade-id').value = trade.id;
       $('confidence-value').textContent = `${trade.confidence} / 10`;
       editingScreenshot = trade.screenshot;
@@ -693,6 +701,8 @@
         pnl: $('trade-pnl').value,
         strategy: $('trade-strategy').value,
         timeframe: $('trade-timeframe').value,
+        entryModel: $('trade-entry-model').value,
+        mistake: $('trade-mistake').value,
         mood: $('trade-mood').value,
         confidence: $('trade-confidence').value,
         setup: $('trade-setup').value.trim(),
@@ -720,7 +730,7 @@
   function viewTrade(id) {
     const trade = trades.find(t => String(t.id) === String(id));
     if (!trade) return;
-    $('details-content').innerHTML = `<div class="details-hero"><div><span class="side-badge ${trade.direction.toLowerCase()}">${escapeHTML(trade.direction)}</span><h2>${escapeHTML(trade.pair)}</h2><p>${escapeHTML(formatDate(trade.date, true))} · ${escapeHTML(trade.session)} session</p></div><div class="details-pnl"><strong class="${trade.pnl >= 0 ? 'positive' : 'negative'}">${money(trade.pnl, true)}</strong><span>${rLabel(trade)}</span></div></div><div class="details-grid"><div><span>Entry</span><strong>${trade.entry}</strong></div><div><span>Exit</span><strong>${trade.exit}</strong></div><div><span>Position</span><strong>${trade.lots} lots</strong></div><div><span>Timeframe</span><strong>${escapeHTML(trade.timeframe || '—')}</strong></div><div><span>Stop loss</span><strong>${trade.sl ?? '—'}</strong></div><div><span>Take profit</span><strong>${trade.tp ?? '—'}</strong></div><div><span>Strategy</span><strong>${escapeHTML(trade.strategy || '—')}</strong></div><div><span>Mindset</span><strong>${escapeHTML(trade.mood || '—')} · ${trade.confidence}/10</strong></div></div><div class="details-notes">${trade.setup ? `<section><h3>Setup &amp; reasoning</h3><p>${escapeHTML(trade.setup)}</p></section>` : ''}${trade.lessons ? `<section><h3>Lessons &amp; improvements</h3><p>${escapeHTML(trade.lessons)}</p></section>` : ''}${trade.screenshot ? `<section class="details-screenshot"><h3>Chart</h3><img src="${trade.screenshot}" alt="Chart for ${escapeHTML(trade.pair)} trade"></section>` : ''}</div><div class="details-footer"><button class="danger-button" data-action="delete-trade" data-id="${escapeHTML(trade.id)}"><i data-lucide="trash-2"></i>Delete</button><button class="secondary-button" data-close="details-dialog">Close</button><button class="primary-button" data-action="edit-trade" data-id="${escapeHTML(trade.id)}"><i data-lucide="pencil"></i>Edit trade</button></div>`;
+    $('details-content').innerHTML = `<div class="details-hero"><div><span class="side-badge ${trade.direction.toLowerCase()}">${escapeHTML(trade.direction)}</span><h2>${escapeHTML(trade.pair)}</h2><p>${escapeHTML(formatDate(trade.date, true))} · ${escapeHTML(trade.session)} session</p></div><div class="details-pnl"><strong class="${trade.pnl >= 0 ? 'positive' : 'negative'}">${money(trade.pnl, true)}</strong><span>${rLabel(trade)}</span></div></div><div class="details-grid"><div><span>Entry</span><strong>${trade.entry}</strong></div><div><span>Exit</span><strong>${trade.exit}</strong></div><div><span>Position</span><strong>${trade.lots} lots</strong></div><div><span>Timeframe</span><strong>${escapeHTML(trade.timeframe || '—')}</strong></div><div><span>Stop loss</span><strong>${trade.sl ?? '—'}</strong></div><div><span>Take profit</span><strong>${trade.tp ?? '—'}</strong></div><div><span>Strategy</span><strong>${escapeHTML(trade.strategy || '—')}</strong></div><div><span>Entry model</span><strong>${escapeHTML(trade.entryModel || '—')}</strong></div><div><span>Execution mistake</span><strong>${escapeHTML(trade.mistake || 'Not reviewed')}</strong></div><div><span>Mindset</span><strong>${escapeHTML(trade.mood || '—')} · ${trade.confidence}/10</strong></div></div><div class="details-notes">${trade.setup ? `<section><h3>Setup &amp; reasoning</h3><p>${escapeHTML(trade.setup)}</p></section>` : ''}${trade.lessons ? `<section><h3>Lessons &amp; improvements</h3><p>${escapeHTML(trade.lessons)}</p></section>` : ''}${trade.screenshot ? `<section class="details-screenshot"><h3>Chart</h3><img src="${trade.screenshot}" alt="Chart for ${escapeHTML(trade.pair)} trade"></section>` : ''}</div><div class="details-footer"><button class="danger-button" data-action="delete-trade" data-id="${escapeHTML(trade.id)}"><i data-lucide="trash-2"></i>Delete</button><button class="secondary-button" data-close="details-dialog">Close</button><button class="primary-button" data-action="edit-trade" data-id="${escapeHTML(trade.id)}"><i data-lucide="pencil"></i>Edit trade</button></div>`;
     if (!$('details-dialog').open) $('details-dialog').showModal();
     refreshIcons();
   }
@@ -804,7 +814,7 @@
   }
 
   function renderChecklist() {
-    $('checklist').innerHTML = checklistRules.length ? checklistRules.map(rule => `<div class="checklist-item"><label><input type="checkbox" data-checklist-id="${escapeHTML(rule.id)}" ${rule.checked ? 'checked' : ''}><span><strong>${escapeHTML(rule.title)}</strong>${rule.description ? `<small>${escapeHTML(rule.description)}</small>` : ''}</span></label><button class="remove-rule" data-action="remove-checklist" data-id="${escapeHTML(rule.id)}" aria-label="Remove ${escapeHTML(rule.title)}" title="Remove rule"><i data-lucide="trash-2"></i></button></div>`).join('') : '<p class="list-empty">No checklist rules yet. Add only the checks that matter to your trading plan.</p>';
+    $('checklist').innerHTML = checklistRules.length ? checklistRules.map((rule, index) => `<div class="checklist-item"><label><input type="checkbox" data-checklist-id="${escapeHTML(rule.id)}" ${rule.checked ? 'checked' : ''}><span class="rule-order">${String(index + 1).padStart(2, '0')}</span><span><strong>${escapeHTML(rule.title)}</strong>${rule.description ? `<small>${escapeHTML(rule.description)}</small>` : ''}</span></label><div class="rule-actions"><button class="remove-rule neutral" data-action="move-checklist" data-direction="up" data-id="${escapeHTML(rule.id)}" aria-label="Move ${escapeHTML(rule.title)} up" title="Move up" ${index === 0 ? 'disabled' : ''}><i data-lucide="arrow-up"></i></button><button class="remove-rule neutral" data-action="move-checklist" data-direction="down" data-id="${escapeHTML(rule.id)}" aria-label="Move ${escapeHTML(rule.title)} down" title="Move down" ${index === checklistRules.length - 1 ? 'disabled' : ''}><i data-lucide="arrow-down"></i></button><button class="remove-rule neutral" data-action="edit-checklist" data-id="${escapeHTML(rule.id)}" aria-label="Edit ${escapeHTML(rule.title)}" title="Edit rule"><i data-lucide="pencil"></i></button><button class="remove-rule" data-action="remove-checklist" data-id="${escapeHTML(rule.id)}" aria-label="Remove ${escapeHTML(rule.title)}" title="Remove rule"><i data-lucide="trash-2"></i></button></div></div>`).join('') : '<p class="list-empty">No checklist rules yet. Add only the checks that matter to your trading plan.</p>';
     updateChecklistProgress();
     refreshIcons();
   }
@@ -828,6 +838,43 @@
     savePreferences();
     renderChecklist();
     showToast('Checklist rule removed.');
+  }
+
+  function moveChecklistRule(id, direction) {
+    const index = checklistRules.findIndex(rule => rule.id === id);
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (index < 0 || target < 0 || target >= checklistRules.length) return;
+    [checklistRules[index], checklistRules[target]] = [checklistRules[target], checklistRules[index]];
+    savePreferences();
+    renderChecklist();
+    showToast(`Rule moved ${direction}.`);
+  }
+
+  function openChecklistEditor(id) {
+    const rule = checklistRules.find(item => item.id === id);
+    if (!rule) return;
+    $('edit-rule-id').value = rule.id;
+    $('edit-rule-title').value = rule.title;
+    $('edit-rule-description').value = rule.description;
+    $('rule-dialog').showModal();
+    $('edit-rule-title').focus();
+  }
+
+  function saveChecklistEdit(event) {
+    event.preventDefault();
+    const id = $('edit-rule-id').value;
+    const title = $('edit-rule-title').value.trim();
+    const description = $('edit-rule-description').value.trim();
+    if (!title) return;
+    if (checklistRules.some(rule => rule.id !== id && rule.title.toLowerCase() === title.toLowerCase())) return showToast('Another rule already uses that title.', true);
+    const rule = checklistRules.find(item => item.id === id);
+    if (!rule) return;
+    rule.title = title;
+    rule.description = description;
+    savePreferences();
+    $('rule-dialog').close();
+    renderChecklist();
+    showToast('Checklist rule updated.');
   }
 
   function renderStrategies() {
@@ -863,6 +910,55 @@
     });
   }
 
+  function feedbackMessage() {
+    const message = $('feedback-message').value.trim();
+    if (message.length < 5) return '';
+    const type = $('feedback-type').value;
+    const name = $('feedback-name').value.trim() || 'Anonymous trader';
+    return `BigDanFX Journal Feedback\nType: ${type}\nFrom: ${name}\n\n${message}`;
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand('copy');
+      area.remove();
+      return copied;
+    }
+  }
+
+  function openTelegramFeedback(event) {
+    event.preventDefault();
+    const message = feedbackMessage();
+    if (!message) {
+      $('feedback-status').textContent = 'Please write at least 5 characters first.';
+      $('feedback-message').focus();
+      return;
+    }
+    const url = `https://t.me/bigdanignite?text=${encodeURIComponent(message)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    $('feedback-status').textContent = 'Telegram should open with your draft. Press Send there to deliver it; if no tab appears, use Copy feedback instead.';
+  }
+
+  async function copyFeedback() {
+    const message = feedbackMessage();
+    if (!message) {
+      $('feedback-status').textContent = 'Please write at least 5 characters first.';
+      $('feedback-message').focus();
+      return;
+    }
+    const copied = await copyText(message);
+    $('feedback-status').textContent = copied ? 'Feedback copied. Paste it into your Telegram chat with @bigdanignite.' : 'Could not copy automatically. Select your message and copy it manually.';
+  }
+
   function downloadFile(content, type, filename) {
     const blob = new Blob([content], { type });
     const url = URL.createObjectURL(blob);
@@ -883,7 +979,7 @@
 
   function exportCSV() {
     if (!trades.length) return showToast('There are no trades to export.', true);
-    const fields = ['date', 'pair', 'session', 'direction', 'lots', 'entry', 'exit', 'sl', 'tp', 'pnl', 'rMultiple', 'strategy', 'timeframe', 'mood', 'confidence', 'setup', 'lessons'];
+    const fields = ['date', 'pair', 'session', 'direction', 'lots', 'entry', 'exit', 'sl', 'tp', 'pnl', 'rMultiple', 'strategy', 'timeframe', 'entryModel', 'mistake', 'mood', 'confidence', 'setup', 'lessons'];
     const rows = sortedTrades().map(t => fields.map(field => {
       const value = field === 'rMultiple' ? rLabel(t) : t[field] ?? '';
       return `"${String(value).replace(/"/g, '""')}"`;
@@ -946,6 +1042,8 @@
         if (action.dataset.action === 'edit-trade') { if ($('details-dialog').open) $('details-dialog').close(); openTradeDialog(id); }
         if (action.dataset.action === 'delete-trade') deleteTrade(id);
         if (action.dataset.action === 'remove-checklist') removeChecklistRule(id);
+        if (action.dataset.action === 'move-checklist') moveChecklistRule(id, action.dataset.direction);
+        if (action.dataset.action === 'edit-checklist') openChecklistEditor(id);
         if (action.dataset.action === 'remove-strategy') removeStrategy(id);
       }
       const close = event.target.closest('[data-close]');
@@ -986,7 +1084,11 @@
       renderChecklist();
     });
     $('checklist-form').addEventListener('submit', addChecklistRule);
+    $('rule-edit-form').addEventListener('submit', saveChecklistEdit);
     $('strategy-form').addEventListener('submit', addStrategy);
+    $('feedback-form').addEventListener('submit', openTelegramFeedback);
+    $('copy-feedback').addEventListener('click', copyFeedback);
+    $('feedback-message').addEventListener('input', event => $('feedback-count').textContent = event.target.value.length);
     $('trade-pair').addEventListener('change', syncCustomInstrument);
     $('theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
     $('refresh-economic').addEventListener('click', loadEconomicCalendar);
@@ -1014,7 +1116,7 @@
     });
     window.addEventListener('hashchange', () => {
       const tab = location.hash.slice(1);
-      if (['overview', 'journal', 'analytics', 'calendar', 'tools', 'class'].includes(tab)) switchTab(tab);
+      if (['overview', 'journal', 'analytics', 'calendar', 'tools', 'class', 'community'].includes(tab)) switchTab(tab);
     });
     document.addEventListener('keydown', event => {
       const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
@@ -1038,7 +1140,7 @@
     calculatePositionSize();
     calculateRR();
     const initial = location.hash.slice(1);
-    if (['overview', 'journal', 'analytics', 'calendar', 'tools', 'class'].includes(initial)) switchTab(initial);
+    if (['overview', 'journal', 'analytics', 'calendar', 'tools', 'class', 'community'].includes(initial)) switchTab(initial);
     refreshIcons();
   }
 
