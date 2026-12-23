@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141414">
+  <meta name="description" content="A focused professional journal for logging trades, reviewing performance, and improving trading discipline.">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <title>BigDanFX — Professional Trading Journal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <aside class="sidebar" aria-label="Primary navigation">
+    <button class="brand" data-tab="overview" aria-label="BigDanFX journal overview">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span><strong>BigDanFX</strong><small>TRADING JOURNAL</small></span>
+    </button>
+    <nav class="side-nav">
+      <button class="nav-item active" data-tab="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+      <button class="nav-item" data-tab="journal"><i data-lucide="notebook-pen"></i><span>Journal</span><span class="nav-count" id="nav-trade-count">0</span></button>
+      <button class="nav-item" data-tab="analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></button>
+      <button class="nav-item" data-tab="calendar"><i data-lucide="calendar-days"></i><span>Calendar</span></button>
+      <button class="nav-item" data-tab="tools"><i data-lucide="calculator"></i><span>Tools</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="local-status"><span class="status-dot"></span><div><strong>Local workspace</strong><span>Saved on this device</span></div></div>
+      <button class="text-button" data-action="open-data"><i data-lucide="database"></i>Backup & data</button>
+    </div>
+  </aside>
+
+  <main class="app-main" id="main-content">
+    <header class="topbar">
+      <button class="mobile-brand brand" data-tab="overview" aria-label="BigDanFX journal overview">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><strong>BigDanFX</strong>
+      </button>
+      <label class="global-search" for="global-search">
+        <i data-lucide="search"></i>
+        <input id="global-search" type="search" placeholder="Search pair, strategy, note…" autocomplete="off">
+        <kbd>/</kbd>
+      </label>
+      <div class="topbar-actions">
+        <button class="icon-button data-button" data-action="open-data" aria-label="Backup and data" title="Backup and data"><i data-lucide="database"></i></button>
+        <button class="primary-button" data-action="new-trade"><i data-lucide="plus"></i><span>Log trade</span></button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="page active" id="overview" aria-labelledby="overview-title">
+        <div class="page-heading">
+          <div><p class="date-line" id="today-label"></p><h1 id="overview-title">Your trading, <span>made measurable.</span></h1><p>Review the numbers. Refine the process. Repeat what works.</p></div>
+          <button class="secondary-button heading-action" data-tab="journal">Review journal<i data-lucide="arrow-up-right"></i></button>
+        </div>
+
+        <div class="metrics-grid">
+          <article class="metric"><div class="metric-label"><span>Net P&amp;L</span><i data-lucide="circle-dollar-sign"></i></div><strong id="stat-net-pnl">$0.00</strong><small id="stat-pnl-context">No closed trades yet</small></article>
+          <article class="metric"><div class="metric-label"><span>Win rate</span><i data-lucide="target"></i></div><strong id="stat-win-rate">—</strong><small id="stat-win-context">Wins ÷ decided trades</small></article>
+          <article class="metric"><div class="metric-label"><span>Profit factor</span><i data-lucide="scale"></i></div><strong id="stat-profit-factor">—</strong><small>Gross profit ÷ gross loss</small></article>
+          <article class="metric"><div class="metric-label"><span>Expectancy</span><i data-lucide="trending-up"></i></div><strong id="stat-expectancy">—</strong><small>Average result per trade</small></article>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel equity-panel">
+            <div class="panel-header"><div><h2>Equity curve</h2><p>Cumulative net performance</p></div><select id="equity-range" class="compact-select" aria-label="Equity chart range"><option value="all">All time</option><option value="90">Last 90 days</option><option value="30">Last 30 days</option></select></div>
+            <div class="chart-wrap equity-chart"><canvas id="equity-chart" aria-label="Cumulative equity chart"></canvas><div class="chart-empty" id="equity-empty"><i data-lucide="chart-line"></i><strong>Your equity story starts here</strong><span>Log your first trade to build the curve.</span></div></div>
+          </article>
+
+          <article class="panel process-panel">
+            <div class="panel-header"><div><h2>Process score</h2><p>Journal quality, not trade outcome</p></div></div>
+            <div class="score-block"><div class="score-ring" id="score-ring"><div><strong id="process-score">0</strong><span>/ 100</span></div></div><p id="process-message">Complete trades with context to strengthen your review process.</p></div>
+            <div class="process-list">
+              <div><span>Setup documented</span><strong id="quality-setup">0%</strong></div>
+              <div><span>Strategy tagged</span><strong id="quality-strategy">0%</strong></div>
+              <div><span>Risk levels recorded</span><strong id="quality-risk">0%</strong></div>
+              <div><span>Losses reviewed</span><strong id="quality-lessons">0%</strong></div>
+            </div>
+          </article>
+        </div>
+
+        <div class="secondary-stats">
+          <div><span>Total trades</span><strong id="stat-total-trades">0</strong></div>
+          <div><span>Average win</span><strong id="stat-avg-win">—</strong></div>
+          <div><span>Average loss</span><strong id="stat-avg-loss">—</strong></div>
+          <div><span>Max drawdown</span><strong id="stat-drawdown">—</strong></div>
+        </div>
+
+        <article class="panel recent-panel">
+          <div class="panel-header"><div><h2>Recent trades</h2><p>Your latest execution at a glance</p></div><button class="text-button" data-tab="journal">View all<i data-lucide="arrow-right"></i></button></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Market</th><th>Side</th><th>Strategy</th><th class="number">Lots</th><th class="number">R multiple</th><th class="number">Net P&amp;L</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="recent-trades-table"></tbody></table></div>
+          <div class="empty-state" id="recent-empty"><i data-lucide="notebook-pen"></i><h3>Make your first trade count</h3><p>Record the setup, risk, result, and lesson while it is still fresh.</p><button class="primary-button" data-action="new-trade"><i data-lucide="plus"></i>Log first trade</button></div>
+        </article>
+      </section>
+
+      <section class="page" id="journal" aria-labelledby="journal-title" hidden>
+        <div class="page-heading compact"><div><p class="date-line">EXECUTION LOG</p><h1 id="journal-title">Trade journal</h1><p id="journal-summary">Every trade tells you something.</p></div><button class="primary-button heading-action" data-action="new-trade"><i data-lucide="plus"></i>Log trade</button></div>
+        <div class="filter-bar">
+          <label><span>Pair</span><select id="filter-pair"><option value="">All pairs</option></select></label>
+          <label><span>Result</span><select id="filter-result"><option value="">All results</option><option value="win">Wins</option><option value="loss">Losses</option><option value="breakeven">Breakeven</option></select></label>
+          <label><span>Strategy</span><select id="filter-strategy"><option value="">All strategies</option></select></label>
+          <label><span>From</span><input type="date" id="filter-from"></label>
+          <label><span>To</span><input type="date" id="filter-to"></label>
+          <button class="secondary-button" id="reset-filters"><i data-lucide="rotate-ccw"></i>Reset</button>
+        </div>
+        <article class="panel journal-panel">
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Market</th><th>Side</th><th>Session</th><th>Strategy</th><th class="number">R multiple</th><th class="number">Net P&amp;L</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="journal-trades-table"></tbody></table></div>
+          <div class="empty-state" id="journal-empty"><i data-lucide="search-x"></i><h3>No trades found</h3><p>Adjust your filters or log a new trade.</p><button class="secondary-button" id="empty-reset">Clear filters</button></div>
+        </article>
+      </section>
+
+      <section class="page" id="analytics" aria-labelledby="analytics-title" hidden>
+        <div class="page-heading compact"><div><p class="date-line">PERFORMANCE INTELLIGENCE</p><h1 id="analytics-title">Find your edge</h1><p>Separate what feels profitable from what actually is.</p></div></div>
+        <article class="insight-banner"><i data-lucide="sparkles"></i><div><span>REVIEW FOCUS</span><strong id="review-insight">Log at least five trades to unlock meaningful patterns.</strong></div></article>
+        <div class="analytics-grid">
+          <article class="panel"><div class="panel-header"><div><h2>By market</h2><p>Net P&amp;L by instrument</p></div></div><div class="chart-wrap"><canvas id="pair-chart" aria-label="Performance by market"></canvas><div class="chart-empty simple" id="pair-empty">No market data yet</div></div></article>
+          <article class="panel"><div class="panel-header"><div><h2>By session</h2><p>When your execution works best</p></div></div><div class="chart-wrap"><canvas id="session-chart" aria-label="Performance by session"></canvas><div class="chart-empty simple" id="session-empty">No session data yet</div></div></article>
+          <article class="panel"><div class="panel-header"><div><h2>By strategy</h2><p>Net P&amp;L by setup</p></div></div><div class="chart-wrap"><canvas id="strategy-chart" aria-label="Performance by strategy"></canvas><div class="chart-empty simple" id="strategy-empty">No strategy data yet</div></div></article>
+          <article class="panel psychology-panel"><div class="panel-header"><div><h2>Trader psychology</h2><p>How mindset relates to results</p></div></div><div class="psychology-list"><div><span>Most profitable mood</span><strong id="best-mood">—</strong></div><div><span>Avg. confidence on wins</span><strong id="avg-confidence-win">—</strong></div><div><span>Avg. confidence on losses</span><strong id="avg-confidence-loss">—</strong></div><div><span>Most profitable weekday</span><strong id="best-day">—</strong></div><div><span>Best expectancy session</span><strong id="best-session">—</strong></div></div></article>
+        </div>
+      </section>
+
+      <section class="page" id="calendar" aria-labelledby="calendar-title" hidden>
+        <div class="page-heading compact"><div><p class="date-line">CONSISTENCY MAP</p><h1 id="calendar-title">Trading calendar</h1><p>See profitable rhythm, overtrading, and difficult days.</p></div></div>
+        <article class="panel calendar-panel">
+          <div class="calendar-header"><button class="icon-button" id="previous-month" aria-label="Previous month"><i data-lucide="chevron-left"></i></button><h2 id="calendar-month-year"></h2><button class="icon-button" id="next-month" aria-label="Next month"><i data-lucide="chevron-right"></i></button></div>
+          <div class="calendar-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+          <div class="calendar-grid" id="calendar-grid"></div>
+          <div class="calendar-legend"><span><i class="legend-dot positive"></i>Profit</span><span><i class="legend-dot negative"></i>Loss</span><span><i class="legend-dot neutral"></i>No trades</span><strong id="month-summary"></strong></div>
+        </article>
+        <article class="panel events-panel"><div class="panel-header"><div><h2>News planning guide</h2><p>Recurring events to check before trading — not a live feed</p></div><i data-lucide="info"></i></div><div class="event-list"><div><strong>Non-Farm Payrolls</strong><span>USD · First Friday monthly</span><em>High impact</em></div><div><strong>FOMC rate decision</strong><span>USD · Eight times yearly</span><em>High impact</em></div><div><strong>Consumer Price Index</strong><span>USD · Monthly</span><em>High impact</em></div><div><strong>ECB rate decision</strong><span>EUR · Eight times yearly</span><em>Watch</em></div><div><strong>Bank of England decision</strong><span>GBP · Scheduled meetings</span><em>Watch</em></div></div></article>
+      </section>
+
+      <section class="page" id="tools" aria-labelledby="tools-title" hidden>
+        <div class="page-heading compact"><div><p class="date-line">EXECUTION ESSENTIALS</p><h1 id="tools-title">Plan the risk first</h1><p>Simple checks that keep every position intentional.</p></div></div>
+        <div class="tools-grid">
+          <article class="panel tool-panel"><div class="panel-header"><div><h2>Position size</h2><p>Estimate lot size from your risk limit</p></div><i data-lucide="calculator"></i></div><div class="tool-form"><label>Account balance (USD)<input type="number" id="calc-balance" min="0" placeholder="10,000" inputmode="decimal"></label><label>Risk per trade (%)<input type="number" id="calc-risk" min="0" max="100" step="0.1" value="1" inputmode="decimal"></label><label>Stop loss (pips)<input type="number" id="calc-sl" min="0" placeholder="20" inputmode="decimal"></label><label>Currency pair<select id="calc-pair"><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>AUDUSD</option><option>USDCAD</option><option>XAUUSD</option></select></label></div><div class="calculation-result"><div><span>Risk amount</span><strong id="calc-risk-amount">$0.00</strong></div><div class="result-primary"><span>Estimated position</span><strong id="calc-position-size">0.00 lots</strong></div><div><span>Approximate units</span><strong id="calc-units">0</strong></div></div><p class="tool-note">Estimates use typical USD pip values. Confirm contract specifications with your broker.</p></article>
+          <article class="panel tool-panel"><div class="panel-header"><div><h2>Risk / reward</h2><p>Know the ratio before you commit</p></div><i data-lucide="scale"></i></div><div class="tool-form"><label>Entry price<input type="number" id="rr-entry" step="any" placeholder="1.1000" inputmode="decimal"></label><label>Stop loss<input type="number" id="rr-sl" step="any" placeholder="1.0950" inputmode="decimal"></label><label>Take profit<input type="number" id="rr-tp" step="any" placeholder="1.1100" inputmode="decimal"></label></div><div class="calculation-result"><div><span>Risk distance</span><strong id="rr-risk">—</strong></div><div><span>Reward distance</span><strong id="rr-reward">—</strong></div><div class="result-primary"><span>Reward / risk</span><strong id="rr-ratio">—</strong></div><div><span>Breakeven win rate</span><strong id="rr-breakeven">—</strong></div></div><p class="tool-note">Breakeven win rate excludes spread, commission, and slippage.</p></article>
+          <article class="panel checklist-panel"><div class="panel-header"><div><h2>Pre-trade checklist</h2><p>Nine checks between idea and execution</p></div><button class="text-button" id="reset-checklist">Reset</button></div><div class="checklist" id="checklist">
+            <label><input type="checkbox"><span><strong>Higher-timeframe trend</strong><small>Direction and market structure are clear.</small></span></label>
+            <label><input type="checkbox"><span><strong>Key level marked</strong><small>Price is at a planned area, not a random entry.</small></span></label>
+            <label><input type="checkbox"><span><strong>Confluence confirmed</strong><small>The setup has more than one valid reason.</small></span></label>
+            <label><input type="checkbox"><span><strong>Risk calculated</strong><small>Position size respects my 1–2% maximum.</small></span></label>
+            <label><input type="checkbox"><span><strong>News checked</strong><small>No unplanned high-impact event is imminent.</small></span></label>
+            <label><input type="checkbox"><span><strong>Emotionally neutral</strong><small>No fear, greed, or revenge is driving this trade.</small></span></label>
+            <label><input type="checkbox"><span><strong>Exit plan written</strong><small>Stop, target, and invalidation are defined.</small></span></label>
+            <label><input type="checkbox"><span><strong>Journal ready</strong><small>I can document the setup and reasoning.</small></span></label>
+            <label><input type="checkbox"><span><strong>Loss accepted</strong><small>I accept the full planned risk without hesitation.</small></span></label>
+          </div><div class="checklist-progress"><div><span>Readiness</span><strong id="checklist-progress">0%</strong></div><div class="progress-track"><span id="checklist-bar"></span></div></div></article>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button class="active" data-tab="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+    <button data-tab="journal"><i data-lucide="notebook-pen"></i><span>Journal</span></button>
+    <button data-tab="analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></button>
+    <button data-tab="calendar"><i data-lucide="calendar-days"></i><span>Calendar</span></button>
+    <button data-tab="tools"><i data-lucide="calculator"></i><span>Tools</span></button>
+  </nav>
+
+  <dialog id="trade-dialog" class="app-dialog trade-dialog">
+    <form id="trade-form" novalidate>
+      <div class="dialog-header"><div><span class="dialog-kicker" id="trade-dialog-kicker">NEW ENTRY</span><h2 id="trade-dialog-title">Log a trade</h2></div><button type="button" class="icon-button" data-close="trade-dialog" aria-label="Close trade form"><i data-lucide="x"></i></button></div>
+      <div class="dialog-body">
+        <input type="hidden" id="trade-id">
+        <fieldset><legend>Trade context</legend><div class="form-grid three"><label>Date *<input type="date" id="trade-date" required></label><label>Currency pair *<select id="trade-pair" required><option value="">Select pair</option><option>EURUSD</option><option>GBPUSD</option><option>USDJPY</option><option>AUDUSD</option><option>USDCAD</option><option>NZDUSD</option><option>EURGBP</option><option>EURJPY</option><option>GBPJPY</option><option>XAUUSD</option><option>BTCUSD</option><option>Other</option></select></label><label>Session *<select id="trade-session" required><option value="">Select session</option><option>Asian</option><option>London</option><option>New York</option><option>Sydney</option></select></label></div></fieldset>
+        <fieldset><legend>Execution &amp; result</legend><div class="form-grid four"><label>Direction *<select id="trade-direction" required><option value="">Select</option><option>Long</option><option>Short</option></select></label><label>Lot size *<input type="number" id="trade-lots" min="0.0001" step="any" placeholder="0.10" required></label><label>Entry price *<input type="number" id="trade-entry" step="any" placeholder="1.1000" required></label><label>Exit price *<input type="number" id="trade-exit" step="any" placeholder="1.1050" required></label></div><div class="form-grid three"><label>Stop loss<input type="number" id="trade-sl" step="any" placeholder="1.0950"></label><label>Take profit<input type="number" id="trade-tp" step="any" placeholder="1.1100"></label><label>Net P&amp;L (USD) *<input type="number" id="trade-pnl" step="any" placeholder="100.00" required><small>Include fees and commissions.</small></label></div></fieldset>
+        <fieldset><legend>Setup &amp; mindset</legend><div class="form-grid two"><label>Strategy<select id="trade-strategy"><option value="">Select strategy</option><option>Breakout</option><option>Pullback</option><option>Trend Following</option><option>Range Trading</option><option>Support/Resistance</option><option>Supply/Demand</option><option>Smart Money Concepts</option><option>Price Action</option><option>News Trading</option><option>Scalping</option><option>Swing Trading</option><option>Other</option></select></label><label>Timeframe<select id="trade-timeframe"><option value="">Select timeframe</option><option>M1</option><option>M5</option><option>M15</option><option>M30</option><option>H1</option><option>H4</option><option>D1</option><option>W1</option></select></label></div><div class="form-grid two"><label>Mood before trade<select id="trade-mood"><option value="">Select mood</option><option>Confident</option><option>Neutral</option><option>Anxious</option><option>Fearful</option><option>Greedy</option><option>Revenge</option></select></label><label>Confidence <output id="confidence-value">5 / 10</output><input type="range" id="trade-confidence" min="1" max="10" value="5"></label></div></fieldset>
+        <fieldset><legend>Review notes</legend><label>Trade setup &amp; reasoning<textarea id="trade-setup" rows="3" maxlength="2000" placeholder="What did you see? Why was this a valid entry?"></textarea></label><label>Lessons &amp; improvements<textarea id="trade-lessons" rows="3" maxlength="2000" placeholder="What will you repeat or change next time?"></textarea></label><label class="file-field">Chart screenshot<input type="file" id="trade-screenshot" accept="image/png,image/jpeg,image/webp"><small>Optional · Large images are resized for browser storage.</small></label><div id="screenshot-preview" class="screenshot-preview" hidden></div></fieldset>
+        <div class="form-error" id="trade-form-error" role="alert" hidden></div>
+      </div>
+      <div class="dialog-footer"><button type="button" class="secondary-button" data-close="trade-dialog">Cancel</button><button type="submit" class="primary-button" id="save-trade-button"><i data-lucide="check"></i>Save trade</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="details-dialog" class="app-dialog details-dialog"><div id="details-content"></div></dialog>
+
+  <dialog id="data-dialog" class="app-dialog data-dialog">
+    <div class="dialog-header"><div><span class="dialog-kicker">YOUR WORKSPACE</span><h2>Backup &amp; data</h2></div><button class="icon-button" data-close="data-dialog" aria-label="Close data dialog"><i data-lucide="x"></i></button></div>
+    <div class="dialog-body"><p class="data-explainer">Your journal is stored in this browser. Export a backup regularly—especially before clearing browser data or changing devices.</p><div class="data-actions"><button class="data-action" id="export-json"><i data-lucide="download"></i><span><strong>Export full backup</strong><small>JSON · Includes notes and screenshots</small></span><i data-lucide="chevron-right"></i></button><button class="data-action" id="export-csv"><i data-lucide="sheet"></i><span><strong>Export spreadsheet</strong><small>CSV · Trade data for Excel or Sheets</small></span><i data-lucide="chevron-right"></i></button><label class="data-action" for="import-json"><i data-lucide="upload"></i><span><strong>Import full backup</strong><small>Restore or merge an BigDanFX JSON backup</small></span><i data-lucide="chevron-right"></i></label><input type="file" id="import-json" accept="application/json,.json" hidden></div><div class="storage-facts"><div><span>Trades stored</span><strong id="data-trade-count">0</strong></div><div><span>Storage used</span><strong id="data-storage-size">0 KB</strong></div></div><button class="danger-button" id="clear-data"><i data-lucide="trash-2"></i>Clear all journal data</button></div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="app-dialog confirm-dialog"><div class="dialog-body"><i data-lucide="triangle-alert"></i><h2 id="confirm-title">Are you sure?</h2><p id="confirm-message"></p><div class="confirm-actions"><button class="secondary-button" id="confirm-cancel">Cancel</button><button class="danger-button" id="confirm-action">Delete</button></div></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"><i data-lucide="check-circle-2"></i><span id="toast-text"></span></div>
+  <script src="./src/main.js"></script>
+</body>
+</html>
