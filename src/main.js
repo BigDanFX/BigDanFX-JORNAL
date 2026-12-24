@@ -155,6 +155,28 @@
     select.appendChild(custom);
   }
 
+  function populateCalculatorInstruments() {
+    const select = $('calc-pair');
+    Object.entries(INSTRUMENT_GROUPS).forEach(([group, instruments]) => {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = group;
+      instruments.forEach(instrument => {
+        const option = document.createElement('option');
+        option.value = instrument;
+        option.textContent = instrument;
+        optgroup.appendChild(option);
+      });
+      select.appendChild(optgroup);
+    });
+    select.value = 'EURUSD';
+  }
+
+  function updateCalculatorPipValue() {
+    const pipValues = { EURUSD: 10, GBPUSD: 10, AUDUSD: 10, NZDUSD: 10, USDCHF: 10, USDJPY: 9.1, USDCAD: 7.5, XAUUSD: 1 };
+    $('calc-pip-value').value = pipValues[$('calc-pair').value] ?? '';
+    calculatePositionSize();
+  }
+
   function syncCustomInstrument() {
     const custom = $('trade-pair').value === '__custom';
     $('custom-instrument-field').hidden = !custom;
@@ -780,12 +802,13 @@
     const risk = Number($('calc-risk').value) || 0;
     const pips = Number($('calc-sl').value) || 0;
     const pair = $('calc-pair').value;
-    const pipValues = { EURUSD: 10, GBPUSD: 10, AUDUSD: 10, NZDUSD: 10, USDJPY: 9.1, USDCAD: 7.5, XAUUSD: 1 };
+    const pipValue = Number($('calc-pip-value').value) || 0;
     const riskAmount = balance * risk / 100;
-    const lots = pips > 0 ? riskAmount / (pips * (pipValues[pair] || 10)) : 0;
+    const lots = pips > 0 && pipValue > 0 ? riskAmount / (pips * pipValue) : 0;
+    const forexInstruments = [...INSTRUMENT_GROUPS['Forex majors'], ...INSTRUMENT_GROUPS['Forex minors & exotics']];
     $('calc-risk-amount').textContent = money(riskAmount);
-    $('calc-position-size').textContent = `${lots.toFixed(2)} lots`;
-    $('calc-units').textContent = Math.round(lots * 100000).toLocaleString();
+    $('calc-position-size').textContent = pipValue > 0 ? `${lots.toFixed(2)} lots` : 'Enter broker value';
+    $('calc-units').textContent = forexInstruments.includes(pair) ? Math.round(lots * 100000).toLocaleString() : '—';
   }
 
   function calculateRR() {
@@ -1075,8 +1098,8 @@
     $('empty-reset').addEventListener('click', resetFilters);
     $('previous-month').addEventListener('click', () => { calendarDate.setMonth(calendarDate.getMonth() - 1); renderCalendar(); });
     $('next-month').addEventListener('click', () => { calendarDate.setMonth(calendarDate.getMonth() + 1); renderCalendar(); });
-    ['calc-balance', 'calc-risk', 'calc-sl', 'calc-pair'].forEach(id => $(id).addEventListener('input', calculatePositionSize));
-    $('calc-pair').addEventListener('change', calculatePositionSize);
+    ['calc-balance', 'calc-risk', 'calc-sl', 'calc-pair', 'calc-pip-value'].forEach(id => $(id).addEventListener('input', calculatePositionSize));
+    $('calc-pair').addEventListener('change', updateCalculatorPipValue);
     ['rr-entry', 'rr-sl', 'rr-tp'].forEach(id => $(id).addEventListener('input', calculateRR));
     $('reset-checklist').addEventListener('click', () => {
       checklistRules.forEach(rule => rule.checked = false);
@@ -1129,6 +1152,7 @@
   function init() {
     $('today-label').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
     populateInstruments();
+    populateCalculatorInstruments();
     savePreferences();
     bindEvents();
     renderChecklist();
